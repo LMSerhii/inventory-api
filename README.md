@@ -50,6 +50,13 @@ A session ends 7 days after the last request, and at most 30 days after login ev
 
 To validate input, pass a zod schema to the parameter: `@Body({ schema })`.
 
+### Rate limit
+
+`POST /auth/login` and `POST /auth/change-password` each allow 5 attempts per minute per IP address; more return `429`. Successful and invalid attempts count too. Other endpoints are not limited. To limit one, add `@UseGuards(ThrottlerGuard)` to its method.
+
+- The counters live in the memory of the process: a restart clears them, and several processes do not share them.
+- Behind a reverse proxy, the proxy must be configured as trusted. Until then, all clients share the proxy's IP address and therefore one limit. No setting exists for this yet: in `src/main.ts`, set the Express option `trust proxy` to the address of the proxy. Do not set it to `true`, because then a client can choose its own address with the `X-Forwarded-For` header.
+
 ### Passwords
 
 - A Temporary Password is valid for 72 hours. After that, login returns the same `401` as for a wrong password.
@@ -74,7 +81,7 @@ To limit an endpoint to some Roles, mark its method with `@Roles(['SUPER_ADMIN',
 
 Tests use the `inventory_test` database: they apply the migrations to it and delete all its data. To use another server, set `TEST_DATABASE_URL`; the database must still be called `inventory_test`.
 
-The test files run one after another. An end-to-end test that stores data starts with `createTestApp()` from `test/test-app.ts`, which empties the database. `createSuperAdmin()` gives a Super Admin whose password is already their own. For another Employee with a Temporary Password, call `makePasswordOwn()`; otherwise most endpoints return `403`.
+The test files run one after another. An end-to-end test that stores data starts with `createTestApp()` from `test/test-app.ts`, which empties the database. `createSuperAdmin()` gives a Super Admin whose password is already their own. For another Employee with a Temporary Password, call `makePasswordOwn()`; otherwise most endpoints return `403`. `createTestApp()` turns the rate limit off; to test it, pass `{ rateLimit: true }` as the second argument.
 
 ## Structure
 

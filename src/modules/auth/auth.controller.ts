@@ -1,4 +1,12 @@
-import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { z } from 'zod';
 import { emailSchema } from '../employees/employee.schema.js';
 import { AllowTemporaryPassword } from './allow-temporary-password.decorator.js';
@@ -26,6 +34,7 @@ export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Public()
+  @UseGuards(ThrottlerGuard)
   @Post('login')
   @HttpCode(200)
   async login(
@@ -48,6 +57,7 @@ export class AuthController {
   }
 
   @AllowTemporaryPassword()
+  @UseGuards(ThrottlerGuard)
   @Post('change-password')
   @HttpCode(204)
   async changePassword(
