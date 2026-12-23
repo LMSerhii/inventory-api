@@ -57,6 +57,19 @@ To validate input, pass a zod schema to the parameter: `@Body({ schema })`.
 - An Employee's own password has 12 to 128 characters and does not expire. It must differ from the current one.
 - A wrong current password returns `400`, because the token is still valid.
 
+### Managing Employees
+
+| Endpoint          | Access             | What it does                                                                                                                                                  |
+| ----------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /employees`  | Super Admin, Admin | Returns all Employees, oldest first: `id`, `email`, `name`, `role` and `disabledAt`, which is `null` unless the Employee is disabled.                         |
+| `POST /employees` | Super Admin, Admin | Takes `{ "email", "name", "role" }` and returns `201` with the same fields and a `temporaryPassword`, shown only once. An email already in use returns `409`. |
+
+- `role` is `ADMIN`, `MANAGER` or `STAFF`. The Super Admin can create all three; an Admin gets `403` for `ADMIN`.
+- `SUPER_ADMIN` returns `400`: the Super Admin is created only from the terminal.
+- A Manager and Staff get `403` on both endpoints.
+
+To limit an endpoint to some Roles, mark its method with `@Roles(['SUPER_ADMIN', 'ADMIN'])`. Without the mark, every Employee can use it. A limit that depends on another Employee's Role is checked in the service.
+
 ## Tests
 
 Tests use the `inventory_test` database: they apply the migrations to it and delete all its data. To use another server, set `TEST_DATABASE_URL`; the database must still be called `inventory_test`.

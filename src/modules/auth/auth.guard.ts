@@ -10,6 +10,7 @@ import { AllowTemporaryPassword } from './allow-temporary-password.decorator.js'
 import { AuthService } from './auth.service.js';
 import type { AuthenticatedRequest } from './current-session.decorator.js';
 import { Public } from './public.decorator.js';
+import { Roles } from './roles.decorator.js';
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -32,6 +33,13 @@ export class AuthGuard implements CanActivate {
       !this.reflector.get(AllowTemporaryPassword, context.getHandler())
     ) {
       throw new ForbiddenException('Change the Temporary Password first');
+    }
+    const roles = this.reflector.getAllAndOverride(Roles, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (roles && !roles.includes(session.employee.role)) {
+      throw new ForbiddenException();
     }
     request.session = session;
     return true;

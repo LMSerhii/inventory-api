@@ -2,12 +2,28 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 
+/** What the API shows about an Employee. */
+const publicFields = {
+  id: true,
+  email: true,
+  name: true,
+  role: true,
+  disabledAt: true,
+} satisfies Prisma.EmployeeSelect;
+
 @Injectable()
 export class EmployeesRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   create(data: Prisma.EmployeeCreateInput) {
-    return this.prisma.employee.create({ data });
+    return this.prisma.employee.create({ data, select: publicFields });
+  }
+
+  findAll() {
+    return this.prisma.employee.findMany({
+      select: publicFields,
+      orderBy: { createdAt: 'asc' },
+    });
   }
 
   findByEmail(email: string) {

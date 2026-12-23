@@ -8,3 +8,6 @@ export const newEmployeeSchema = z.object({
 });
 
 export type NewEmployee = z.infer<typeof newEmployeeSchema>;
+
+/** The Roles that the API can give to an Employee. */
+export const assignableRoleSchema = z.enum(['ADMIN', 'MANAGER', 'STAFF']);

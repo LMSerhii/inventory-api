@@ -1,4 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
+import { Prisma, type Role } from '../../generated/prisma/client.js';
 import type { NewEmployee } from './employee.schema.js';
 import { EmployeesRepository } from './employees.repository.js';
 import {
@@ -9,6 +14,20 @@ import {
 
 // Checked when there is no Employee, so that the response takes as long as for a wrong password.
 const unusedPasswordHash = await hashPassword('');
+
+// Nobody manages the Super Admin through the API.
+const managedRoles: Record<Role, Role[]> = {
+  SUPER_ADMIN: ['ADMIN', 'MANAGER', 'STAFF'],
+  ADMIN: ['MANAGER', 'STAFF'],
+  MANAGER: [],
+  STAFF: [],
+};
+
+function assertCanManage(actorRole: Role, targetRole: Role) {
+  if (!managedRoles[actorRole].includes(targetRole)) {
+    throw new ForbiddenException();
+  }
+}
 
 @Injectable()
 export class EmployeesService {
@@ -27,6 +46,29 @@ export class EmployeesService {
       ...stored,
     });
     return password;
+  }
+
+  list() {
+    return this.employees.findAll();
+  }
+
+  /** Returns the Employee with the Temporary Password. */
+  async create(actorRole: Role, input: NewEmployee & { role: Role }) {
+    assertCanManage(actorRole, input.role);
+    const { password, stored } = await createTemporaryPassword();
+    try {
+      const employee = await this.employees.create({ ...input, ...stored });
+      return { ...employee, temporaryPassword: password };
+    } catch (error) {
+      // The email is the only unique value here that can repeat.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException('The email is already in use');
+      }
+      throw error;
+    }
   }
 
   /** Ends the Employee's other sessions. Returns false if the current password is wrong. */
