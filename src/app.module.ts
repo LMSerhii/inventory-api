@@ -4,6 +4,7 @@ import { APP_PIPE } from '@nestjs/core';
 import { envSchema } from './config/env.schema.js';
 import { DatabaseModule } from './database/database.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { EmployeesModule } from './modules/employees/employees.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 
 @Module({
@@ -11,6 +12,7 @@ import { HealthModule } from './modules/health/health.module.js';
     ConfigModule.forRoot({ isGlobal: true, validationSchema: envSchema }),
     DatabaseModule,
     AuthModule,
+    EmployeesModule,
     HealthModule,
   ],
   // Validates every parameter that declares a schema, such as `@Body({ schema })`.

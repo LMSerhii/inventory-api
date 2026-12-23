@@ -1,4 +1,3 @@
-import { Controller, Get } from '@nestjs/common';
 import request from 'supertest';
 import { PrismaService } from '../src/database/prisma.service.js';
 import { EmployeesService } from '../src/modules/employees/employees.service.js';
@@ -8,15 +7,8 @@ import {
   login,
   superAdminEmail,
   type TestApp,
+  UnmarkedController,
 } from './test-app.js';
-
-@Controller('unmarked')
-class UnmarkedController {
-  @Get()
-  get() {
-    return 'reached';
-  }
-}
 
 describe('Authentication', () => {
   let app: TestApp;
@@ -58,7 +50,7 @@ describe('Authentication', () => {
     {},
     { email: superAdminEmail },
     { password: 'secret' },
-    { email: 'owner', password: 'secret' },
+    { email: 'super-admin', password: 'secret' },
     { email: superAdminEmail, password: '' },
     { email: superAdminEmail, password: 123 },
   ])('rejects the login input %j', async (body) => {

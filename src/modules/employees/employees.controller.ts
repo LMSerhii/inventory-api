@@ -22,17 +22,16 @@ const changeRoleSchema = z.object({ role: assignableRoleSchema });
 // Any UUID that PostgreSQL accepts; other text would make the query fail.
 const idSchema = z.guid();
 
+@Roles(['SUPER_ADMIN', 'ADMIN'])
 @Controller('employees')
 export class EmployeesController {
   constructor(private readonly employees: EmployeesService) {}
 
-  @Roles(['SUPER_ADMIN', 'ADMIN'])
   @Get()
   list() {
     return this.employees.list();
   }
 
-  @Roles(['SUPER_ADMIN', 'ADMIN'])
   @Post()
   create(
     @CurrentSession() { employee }: CurrentSession,
@@ -42,7 +41,6 @@ export class EmployeesController {
     return this.employees.create(employee.role, body);
   }
 
-  @Roles(['SUPER_ADMIN', 'ADMIN'])
   @Post(':id/reset-password')
   @HttpCode(200)
   async resetPassword(
@@ -54,7 +52,6 @@ export class EmployeesController {
     };
   }
 
-  @Roles(['SUPER_ADMIN', 'ADMIN'])
   @Post(':id/disable')
   @HttpCode(200)
   disable(
@@ -64,7 +61,6 @@ export class EmployeesController {
     return this.employees.disable(employee.role, id);
   }
 
-  @Roles(['SUPER_ADMIN', 'ADMIN'])
   @Post(':id/enable')
   @HttpCode(200)
   enable(

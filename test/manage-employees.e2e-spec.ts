@@ -225,11 +225,12 @@ describe('Managing existing Employees', () => {
   it('does not let an Admin reset the password of a Manager who becomes an Admin meanwhile', async () => {
     const admin = await hire('ADMIN');
     const manager = await hire('MANAGER');
-    // The reset hashes a password between its check and its write; the promotion is faster.
-    const [reset, promotion] = await Promise.all([
-      act(admin, manager.id, 'reset-password'),
+    const [promotion, reset] = await raceOnEmployee(
+      app,
+      manager.id,
       setRole(superAdmin, manager.id, 'ADMIN'),
-    ]);
+      act(admin, manager.id, 'reset-password'),
+    );
     expect(promotion.status).toBe(200);
     expect(reset.status).toBe(403);
     await get('/employees', manager.token).expect(200);

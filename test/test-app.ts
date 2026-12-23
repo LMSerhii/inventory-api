@@ -1,4 +1,4 @@
-import { INestApplication, Type } from '@nestjs/common';
+import { Controller, Get, INestApplication, Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import request, { type Test as TestRequest } from 'supertest';
@@ -9,7 +9,16 @@ import { EmployeesService } from '../src/modules/employees/employees.service.js'
 
 export type TestApp = INestApplication<App>;
 
-export const superAdminEmail = 'owner@shop.test';
+export const superAdminEmail = 'super-admin@shop.test';
+
+/** An endpoint without any marker, to test what applies by default. */
+@Controller('unmarked')
+export class UnmarkedController {
+  @Get()
+  get() {
+    return 'reached';
+  }
+}
 
 /** Starts the application on an empty database, without the rate limit unless it is asked for. */
 export async function createTestApp(

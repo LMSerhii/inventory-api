@@ -83,7 +83,7 @@ To validate input, pass a zod schema to the parameter: `@Body({ schema })`.
 - An unknown Employee returns `404`; an `:id` that is not a UUID returns `400`.
 - A password reset does not enable a Disabled Employee. Disabling an Employee who is already disabled keeps the first `disabledAt`.
 
-To limit an endpoint to some Roles, mark its method with `@Roles(['SUPER_ADMIN', 'ADMIN'])`. Without the mark, every Employee can use it. A limit that depends on another Employee's Role is checked in the service.
+To limit endpoints to some Roles, mark the controller class or a single method with `@Roles(['SUPER_ADMIN', 'ADMIN'])`. A mark on a method replaces the one on its class. Without either mark, every Employee can use the endpoint. A limit that depends on another Employee's Role is checked in the service.
 
 ## Tests
 

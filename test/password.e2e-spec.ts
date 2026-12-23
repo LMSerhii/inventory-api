@@ -1,4 +1,3 @@
-import { Controller, Get } from '@nestjs/common';
 import request from 'supertest';
 import { PrismaService } from '../src/database/prisma.service.js';
 import { EmployeesService } from '../src/modules/employees/employees.service.js';
@@ -9,17 +8,10 @@ import {
   makePasswordOwn,
   superAdminEmail,
   type TestApp,
+  UnmarkedController,
 } from './test-app.js';
 
 const ownPassword = 'correct horse battery';
-
-@Controller('unmarked')
-class UnmarkedController {
-  @Get()
-  get() {
-    return 'reached';
-  }
-}
 
 describe('Passwords', () => {
   let app: TestApp;
