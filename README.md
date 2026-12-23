@@ -32,14 +32,17 @@ PostgreSQL listens on port 5434 and holds two databases: `inventory` for develop
 
 ## Endpoints
 
-| Endpoint            | Access       | What it does                                                                                          |
-| ------------------- | ------------ | ----------------------------------------------------------------------------------------------------- |
-| `GET /health`       | Public       | Returns `{ "status": "ok" }`. Shows only that the server is running; it does not check the database.  |
-| `POST /auth/login`  | Public       | Takes `{ "email", "password" }` and returns `{ "token" }`. Every failed login returns the same `401`. |
-| `POST /auth/logout` | Any Employee | Ends the current session and returns `204`. The Employee's other sessions continue.                   |
-| `GET /auth/me`      | Any Employee | Returns the Employee's own `id`, `email`, `name` and `role`.                                          |
+| Endpoint                | Access       | What it does                                                                                          |
+| ----------------------- | ------------ | ----------------------------------------------------------------------------------------------------- |
+| `GET /health`           | Public       | Returns `{ "status": "ok" }`. Shows only that the server is running; it does not check the database.  |
+| `POST /auth/login`      | Public       | Takes `{ "email", "password" }` and returns `{ "token" }`. Every failed login returns the same `401`. |
+| `POST /auth/logout`     | Any Employee | Ends the current session and returns `204`. The Employee's other sessions continue.                   |
+| `POST /auth/logout-all` | Any Employee | Ends all sessions of the Employee, including the current one, and returns `204`.                      |
+| `GET /auth/me`          | Any Employee | Returns the Employee's own `id`, `email`, `name` and `role`.                                          |
 
-Send the token as `Authorization: Bearer <token>`. A session ends 7 days after login. A missing, unknown or expired token returns `401`. Invalid input returns `400`.
+Send the token as `Authorization: Bearer <token>`. A missing, unknown or expired token returns `401`. Invalid input returns `400`.
+
+A session ends 7 days after the last request, and at most 30 days after login even if it is in constant use. The expiry is written to the database at most once an hour, so a session can end up to an hour early. Expired sessions of an Employee are deleted at their next login.
 
 **New endpoints are protected by default.** A global guard returns `401` without a valid token. To open an endpoint to everyone, mark its method with `@Public()`. In a protected endpoint, the `@CurrentSession()` parameter gives the session and its Employee.
 

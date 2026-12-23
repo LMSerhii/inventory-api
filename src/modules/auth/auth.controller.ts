@@ -29,6 +29,12 @@ export class AuthController {
     await this.auth.logout(session.id);
   }
 
+  @Post('logout-all')
+  @HttpCode(204)
+  async logoutAll(@CurrentSession() session: CurrentSession) {
+    await this.auth.logoutAll(session.employeeId);
+  }
+
   @Get('me')
   me(@CurrentSession() { employee }: CurrentSession) {
     const { id, email, name, role } = employee;
