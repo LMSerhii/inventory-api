@@ -1,9 +1,20 @@
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { emailSchema } from '../employees/employee.schema.js';
+import { AllowTemporaryPassword } from './allow-temporary-password.decorator.js';
 import { AuthService } from './auth.service.js';
 import { CurrentSession } from './current-session.decorator.js';
 import { Public } from './public.decorator.js';
+
+const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1),
+    newPassword: z.string().min(12).max(128),
+  })
+  .refine((body) => body.newPassword !== body.currentPassword, {
+    path: ['newPassword'],
+    message: 'The new password must differ from the current one',
+  });
 
 const loginSchema = z.object({
   email: emailSchema,
@@ -23,10 +34,26 @@ export class AuthController {
     return { token: await this.auth.login(body.email, body.password) };
   }
 
+  @AllowTemporaryPassword()
   @Post('logout')
   @HttpCode(204)
   async logout(@CurrentSession() session: CurrentSession) {
     await this.auth.logout(session.id);
+  }
+
+  @AllowTemporaryPassword()
+  @Post('change-password')
+  @HttpCode(204)
+  async changePassword(
+    @CurrentSession() session: CurrentSession,
+    @Body({ schema: changePasswordSchema })
+    body: z.infer<typeof changePasswordSchema>,
+  ) {
+    await this.auth.changePassword(
+      session,
+      body.currentPassword,
+      body.newPassword,
+    );
   }
 
   @Get('me')

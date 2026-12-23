@@ -23,21 +23,23 @@ PostgreSQL listens on port 5434 and holds two databases: `inventory` for develop
 | ---------------------------------------- | ----------------------------------------------------------- |
 | `pnpm prisma migrate deploy`             | Applies the migrations that the database does not have yet. |
 | `pnpm super-admin create <email> <name>` | Creates the Super Admin. Refuses if there already is one.   |
+| `pnpm super-admin reset-password`        | Resets the Super Admin's password and ends their sessions.  |
 | `pnpm test`                              | Runs all tests. PostgreSQL must be running.                 |
 | `pnpm lint`                              | Runs oxlint.                                                |
 | `pnpm format`                            | Formats the code with Prettier.                             |
 | `pnpm build`                             | Compiles to `dist/`.                                        |
 
-`pnpm super-admin create` prints a Temporary Password once; log in with it. Put a name with spaces in quotes. The command compiles the project first. On a server without the development packages, run `node dist/super-admin.js create <email> <name>`.
+Both `pnpm super-admin` commands print a Temporary Password once; log in with it and change it. Put a name with spaces in quotes. The command compiles the project first. On a server without the development packages, run `node dist/super-admin.js` with the same arguments.
 
 ## Endpoints
 
-| Endpoint            | Access       | What it does                                                                                          |
-| ------------------- | ------------ | ----------------------------------------------------------------------------------------------------- |
-| `GET /health`       | Public       | Returns `{ "status": "ok" }`. Shows only that the server is running; it does not check the database.  |
-| `POST /auth/login`  | Public       | Takes `{ "email", "password" }` and returns `{ "token" }`. Every failed login returns the same `401`. |
-| `POST /auth/logout` | Any Employee | Ends the current session and returns `204`. The Employee's other sessions continue.                   |
-| `GET /auth/me`      | Any Employee | Returns the Employee's own `id`, `email`, `name` and `role`.                                          |
+| Endpoint                     | Access       | What it does                                                                                                                      |
+| ---------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health`                | Public       | Returns `{ "status": "ok" }`. Shows only that the server is running; it does not check the database.                              |
+| `POST /auth/login`           | Public       | Takes `{ "email", "password" }` and returns `{ "token" }`. Every failed login returns the same `401`.                             |
+| `POST /auth/logout`          | Any Employee | Ends the current session and returns `204`. The Employee's other sessions continue.                                               |
+| `POST /auth/change-password` | Any Employee | Takes `{ "currentPassword", "newPassword" }` and returns `204`. The current session continues; the Employee's other sessions end. |
+| `GET /auth/me`               | Any Employee | Returns the Employee's own `id`, `email`, `name` and `role`.                                                                      |
 
 Send the token as `Authorization: Bearer <token>`. A session ends 7 days after login. A missing, unknown or expired token returns `401`. Invalid input returns `400`.
 
@@ -45,11 +47,18 @@ Send the token as `Authorization: Bearer <token>`. A session ends 7 days after l
 
 To validate input, pass a zod schema to the parameter: `@Body({ schema })`.
 
+### Passwords
+
+- A Temporary Password is valid for 72 hours. After that, login returns the same `401` as for a wrong password.
+- Until a Temporary Password is changed, only `POST /auth/change-password` and `POST /auth/logout` accept the token. Every other protected endpoint returns `403`, including new ones. To make an exception, mark the method with `@AllowTemporaryPassword()`.
+- An Employee's own password has 12 to 128 characters and does not expire. It must differ from the current one.
+- A wrong current password returns `400`, because the token is still valid.
+
 ## Tests
 
 Tests use the `inventory_test` database: they apply the migrations to it and delete all its data. To use another server, set `TEST_DATABASE_URL`; the database must still be called `inventory_test`.
 
-The test files run one after another. An end-to-end test that stores data starts with `createTestApp()` from `test/test-app.ts`, which empties the database.
+The test files run one after another. An end-to-end test that stores data starts with `createTestApp()` from `test/test-app.ts`, which empties the database. `createSuperAdmin()` gives a Super Admin whose password is already their own. For another Employee with a Temporary Password, call `makePasswordOwn()`; otherwise most endpoints return `403`.
 
 ## Structure
 

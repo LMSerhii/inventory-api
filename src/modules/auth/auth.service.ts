@@ -1,6 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { EmployeesService } from '../employees/employees.service.js';
+import type { CurrentSession } from './current-session.decorator.js';
 import { SessionsRepository } from './sessions.repository.js';
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -18,21 +23,40 @@ export class AuthService {
   /** Returns the token of a new session. */
   async login(email: string, password: string): Promise<string> {
     const employee = await this.employees.findByCredentials(email, password);
-    if (!employee) {
-      throw new UnauthorizedException('Wrong email or password');
-    }
     const token = randomBytes(32).toString('base64url');
-    await this.sessions.create({
-      employeeId: employee.id,
-      tokenHash: hashToken(token),
-      expiresAt: new Date(Date.now() + SESSION_TTL_MS),
-    });
+    const created =
+      employee &&
+      (await this.sessions.create(
+        {
+          employeeId: employee.id,
+          tokenHash: hashToken(token),
+          expiresAt: new Date(Date.now() + SESSION_TTL_MS),
+        },
+        employee.passwordHash,
+      ));
+    if (!created) throw new UnauthorizedException('Wrong email or password');
     return token;
   }
 
   /** Returns nothing if the token gives no access. */
   findSession(token: string) {
     return this.sessions.findActive(hashToken(token));
+  }
+
+  /** Ends the Employee's other sessions. */
+  async changePassword(
+    session: CurrentSession,
+    currentPassword: string,
+    newPassword: string,
+  ) {
+    const changed = await this.employees.changePassword(
+      session.employee.id,
+      currentPassword,
+      newPassword,
+      session.id,
+    );
+    // Not 401: the token is still valid, so the client must not log in again.
+    if (!changed) throw new BadRequestException('Wrong current password');
   }
 
   async logout(sessionId: string) {

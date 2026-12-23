@@ -25,8 +25,25 @@ export async function createTestApp(
   return app;
 }
 
+/** Returns the password, which is the Super Admin's own: every endpoint accepts their token. */
+export async function createSuperAdmin(app: TestApp): Promise<string> {
+  const password = await createSuperAdminWithTemporaryPassword(app);
+  await makePasswordOwn(app, superAdminEmail);
+  return password;
+}
+
+/** Turns an Employee's Temporary Password into their own, without requests. */
+export async function makePasswordOwn(app: TestApp, email: string) {
+  await app.get(PrismaService).employee.update({
+    where: { email },
+    data: { temporaryPasswordExpiresAt: null },
+  });
+}
+
 /** Returns the Temporary Password. */
-export function createSuperAdmin(app: TestApp): Promise<string> {
+export function createSuperAdminWithTemporaryPassword(
+  app: TestApp,
+): Promise<string> {
   return app
     .get(EmployeesService)
     .createSuperAdmin({ email: superAdminEmail, name: 'Olena' });
