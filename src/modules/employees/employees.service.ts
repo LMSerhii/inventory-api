@@ -2,6 +2,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import { Prisma, type Role } from '../../generated/prisma/client.js';
 import type { NewEmployee } from './employee.schema.js';
@@ -28,6 +29,12 @@ function assertCanManage(actorRole: Role, targetRole: Role) {
     throw new ForbiddenException();
   }
 }
+
+/** Selects the Employee only while the actor may manage them. */
+const managedBy = (actorRole: Role, id: string) => ({
+  id,
+  role: { in: managedRoles[actorRole] },
+});
 
 @Injectable()
 export class EmployeesService {
@@ -71,6 +78,38 @@ export class EmployeesService {
     }
   }
 
+  /** Also ends the Employee's sessions. Returns the Temporary Password. */
+  async resetPassword(actorRole: Role, id: string): Promise<string> {
+    await this.findManaged(actorRole, id);
+    const { password, stored } = await createTemporaryPassword();
+    const replaced = await this.employees.replacePassword(
+      managedBy(actorRole, id),
+      stored,
+    );
+    if (!replaced) throw new ForbiddenException();
+    return password;
+  }
+
+  /** Also ends the Employee's sessions. */
+  async disable(actorRole: Role, id: string) {
+    const employee = await this.findManaged(actorRole, id);
+    // Keeps the date on which access was withdrawn.
+    if (employee.disabledAt) return employee;
+    const disabled = await this.employees.disable(managedBy(actorRole, id));
+    if (!disabled) throw new ForbiddenException();
+    return disabled;
+  }
+
+  /** The Employee keeps their previous password. */
+  enable(actorRole: Role, id: string) {
+    return this.update(actorRole, id, { disabledAt: null });
+  }
+
+  async changeRole(actorRole: Role, id: string, role: Role) {
+    assertCanManage(actorRole, role);
+    return this.update(actorRole, id, { role });
+  }
+
   /** Ends the Employee's other sessions. Returns false if the current password is wrong. */
   async changePassword(
     id: string,
@@ -110,5 +149,23 @@ export class EmployeesService {
     if (!employee || !passwordMatches || employee.disabledAt) return;
     const expiresAt = employee.temporaryPasswordExpiresAt;
     if (!expiresAt || expiresAt > new Date()) return employee;
+  }
+
+  private async update(
+    actorRole: Role,
+    id: string,
+    data: { disabledAt: null } | { role: Role },
+  ) {
+    await this.findManaged(actorRole, id);
+    const updated = await this.employees.update(managedBy(actorRole, id), data);
+    if (!updated) throw new ForbiddenException();
+    return updated;
+  }
+
+  private async findManaged(actorRole: Role, id: string) {
+    const employee = await this.employees.findPublicById(id);
+    if (!employee) throw new NotFoundException('Unknown Employee');
+    assertCanManage(actorRole, employee.role);
+    return employee;
   }
 }

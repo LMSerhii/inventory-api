@@ -6,16 +6,16 @@ import type { Prisma, Session } from '../../generated/prisma/client.js';
 export class SessionsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Creates nothing and returns false if the password has changed since it was verified. */
+  /** Creates nothing and returns false if the password has changed since it was verified or the Employee is disabled. */
   create(
     data: Prisma.SessionUncheckedCreateInput,
     passwordHash: string,
   ): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
       // Writes the same value to lock the row, so that a parallel password change
-      // either is seen here or waits and then deletes this session.
+      // or disabling either is seen here or waits and then deletes this session.
       const { count } = await tx.employee.updateMany({
-        where: { id: data.employeeId, passwordHash },
+        where: { id: data.employeeId, passwordHash, disabledAt: null },
         data: { passwordHash },
       });
       if (count === 0) return false;

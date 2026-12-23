@@ -66,14 +66,22 @@ To validate input, pass a zod schema to the parameter: `@Body({ schema })`.
 
 ### Managing Employees
 
-| Endpoint          | Access             | What it does                                                                                                                                                  |
-| ----------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /employees`  | Super Admin, Admin | Returns all Employees, oldest first: `id`, `email`, `name`, `role` and `disabledAt`, which is `null` unless the Employee is disabled.                         |
-| `POST /employees` | Super Admin, Admin | Takes `{ "email", "name", "role" }` and returns `201` with the same fields and a `temporaryPassword`, shown only once. An email already in use returns `409`. |
+| Endpoint                             | Access             | What it does                                                                                                                                                  |
+| ------------------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /employees`                     | Super Admin, Admin | Returns all Employees, oldest first: `id`, `email`, `name`, `role` and `disabledAt`, which is `null` unless the Employee is disabled.                         |
+| `POST /employees`                    | Super Admin, Admin | Takes `{ "email", "name", "role" }` and returns `201` with the same fields and a `temporaryPassword`, shown only once. An email already in use returns `409`. |
+| `POST /employees/:id/reset-password` | Super Admin, Admin | Returns `{ "temporaryPassword" }`, shown only once, and ends all sessions of the Employee.                                                                    |
+| `POST /employees/:id/disable`        | Super Admin, Admin | Ends all sessions of the Employee and stops them from logging in. The record is kept. Returns the Employee.                                                   |
+| `POST /employees/:id/enable`         | Super Admin, Admin | Lets the Employee log in again with their previous password. Returns the Employee.                                                                            |
+| `PATCH /employees/:id/role`          | Super Admin        | Takes `{ "role" }` and returns the Employee. The new Role applies from their next request, without a new login.                                               |
 
 - `role` is `ADMIN`, `MANAGER` or `STAFF`. The Super Admin can create all three; an Admin gets `403` for `ADMIN`.
 - `SUPER_ADMIN` returns `400`: the Super Admin is created only from the terminal.
-- A Manager and Staff get `403` on both endpoints.
+- The Super Admin can reset, disable and enable an Admin, a Manager and Staff; an Admin only a Manager and Staff. Any other target, including themselves, returns `403`.
+- No endpoint can reset, disable, enable or change the Role of the Super Admin.
+- A Manager and Staff get `403` on all these endpoints.
+- An unknown Employee returns `404`; an `:id` that is not a UUID returns `400`.
+- A password reset does not enable a Disabled Employee. Disabling an Employee who is already disabled keeps the first `disabledAt`.
 
 To limit an endpoint to some Roles, mark its method with `@Roles(['SUPER_ADMIN', 'ADMIN'])`. Without the mark, every Employee can use it. A limit that depends on another Employee's Role is checked in the service.
 
