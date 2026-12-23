@@ -49,7 +49,9 @@ export class EmployeesRepository {
    * Changes nothing and returns false if `where` no longer matches.
    */
   replacePassword(
-    where: { id: string; passwordHash?: string } | ManagedEmployee,
+    where:
+      | { id: string; passwordHash?: string; disabledAt?: null }
+      | ManagedEmployee,
     data: { passwordHash: string; temporaryPasswordExpiresAt: Date | null },
     keepSessionId?: string,
   ): Promise<boolean> {

@@ -120,8 +120,9 @@ export class EmployeesService {
     const { passwordHash } = await this.employees.findById(id);
     if (!(await verifyPassword(currentPassword, passwordHash))) return false;
     // The verified hash is a condition: a parallel change or reset must not be overwritten.
+    // So is disabledAt: enabling must give back the password from before the disabling.
     return this.employees.replacePassword(
-      { id, passwordHash },
+      { id, passwordHash, disabledAt: null },
       {
         passwordHash: await hashPassword(newPassword),
         temporaryPasswordExpiresAt: null,

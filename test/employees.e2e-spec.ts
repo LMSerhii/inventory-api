@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import { PrismaService } from '../src/database/prisma.service.js';
 import {
@@ -145,6 +146,32 @@ describe('Employees', () => {
     { email: 'new@shop.test', name: 'Ivan', role: 'OWNER' },
   ])('refuses the invalid input %j', async (body) => {
     await create(superAdmin, body).expect(400);
+  });
+
+  it('refuses a name with a NUL character, which PostgreSQL cannot store', async () => {
+    await create(superAdmin, {
+      ...newEmployee('STAFF'),
+      name: 'Iv\0an',
+    }).expect(400);
+  });
+
+  it('accepts an email of up to 254 characters', async () => {
+    // Random, so that PostgreSQL cannot compress it to fit into the index.
+    const huge = `${randomBytes(4000).toString('hex')}@shop.test`;
+    await create(superAdmin, newEmployee('STAFF', huge)).expect(400);
+    const email = (length: number) =>
+      'a'.repeat(length - '@shop.test'.length) + '@shop.test';
+    await create(superAdmin, newEmployee('STAFF', email(254))).expect(201);
+    await create(superAdmin, newEmployee('STAFF', email(255))).expect(400);
+  });
+
+  it('accepts a name of up to 200 characters', async () => {
+    const withName = (length: number) => ({
+      ...newEmployee('STAFF'),
+      name: 'a'.repeat(length),
+    });
+    await create(superAdmin, withName(201)).expect(400);
+    await create(superAdmin, withName(200)).expect(201);
   });
 
   it('shows all Employees to the Super Admin and to an Admin', async () => {

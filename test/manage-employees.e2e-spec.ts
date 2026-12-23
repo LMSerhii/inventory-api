@@ -5,6 +5,7 @@ import {
   createTestApp,
   login,
   makePasswordOwn,
+  raceOnEmployee,
   superAdminEmail,
   type TestApp,
 } from './test-app.js';
@@ -121,6 +122,26 @@ describe('Managing existing Employees', () => {
     for (const { body } of logins) {
       await get('/auth/me', body.token ?? 'none').expect(401);
     }
+  });
+
+  it('keeps the previous password when an Employee is disabled during a password change', async () => {
+    const staff = await hire('STAFF');
+    const [disabled, change] = await raceOnEmployee(
+      app,
+      staff.id,
+      act(superAdmin, staff.id, 'disable'),
+      request(app.getHttpServer())
+        .post('/auth/change-password')
+        .auth(staff.token, { type: 'bearer' })
+        .send({
+          currentPassword: staff.password,
+          newPassword: 'correct horse battery',
+        }),
+    );
+    expect(disabled.status).toBe(200);
+    expect(change.status).toBe(400);
+    await act(superAdmin, staff.id, 'enable').expect(200);
+    await postLogin(staff).expect(200);
   });
 
   it('applies a new Role from the next request, without a new login', async () => {

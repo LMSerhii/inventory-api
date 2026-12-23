@@ -1,7 +1,7 @@
 import { INestApplication, Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { ThrottlerGuard } from '@nestjs/throttler';
-import request from 'supertest';
+import request, { type Test as TestRequest } from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/database/prisma.service.js';
@@ -65,4 +65,32 @@ export async function login(
     .send({ email, password })
     .expect(200);
   return response.body.token;
+}
+
+/**
+ * Sends two requests that both write to the Employee. Each reads the row before either writes,
+ * and `first` writes before `second`: a lock on the row holds their writes back in that order.
+ */
+export async function raceOnEmployee(
+  app: TestApp,
+  id: string,
+  first: TestRequest,
+  second: TestRequest,
+): Promise<request.Response[]> {
+  const prisma = app.get(PrismaService);
+  const sent: Promise<request.Response>[] = [];
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 FROM "Employee" WHERE "id" = ${id}::uuid FOR UPDATE`;
+    for (const test of [first, second]) {
+      // `then` sends the request.
+      sent.push(test.then((response) => response));
+      await vi.waitFor(async () => {
+        const waiting = await prisma.$queryRaw`
+          SELECT 1 FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+        expect(waiting).toHaveLength(sent.length);
+      }, 3000);
+    }
+  });
+  return Promise.all(sent);
 }
