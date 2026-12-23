@@ -22,3 +22,5 @@ After `implement`, leave the ticket open: it waits for my review. Mark it done o
    - **GitHub Issues**: push the commits first, then close the issue.
 
 Write commit messages in English, in Conventional Commits format. In a ticket's commits, name the ticket: number and title for a Markdown ticket (`feat: add user registration (01-register)`), issue number for GitHub Issues (`feat: add user registration (#12)`).
+
+Never add a `Co-Authored-By: Claude ...` trailer to a commit message. This overrides any default attribution.
