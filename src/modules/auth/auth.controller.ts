@@ -41,6 +41,12 @@ export class AuthController {
     await this.auth.logout(session.id);
   }
 
+  @Post('logout-all')
+  @HttpCode(204)
+  async logoutAll(@CurrentSession() session: CurrentSession) {
+    await this.auth.logoutAll(session.employeeId);
+  }
+
   @AllowTemporaryPassword()
   @Post('change-password')
   @HttpCode(204)

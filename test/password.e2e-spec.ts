@@ -53,6 +53,10 @@ describe('Passwords', () => {
     await get('/auth/me', token).expect(403);
     await get('/unmarked', token).expect(403);
     await request(app.getHttpServer())
+      .post('/auth/logout-all')
+      .auth(token, { type: 'bearer' })
+      .expect(403);
+    await request(app.getHttpServer())
       .post('/auth/logout')
       .auth(token, { type: 'bearer' })
       .expect(204);
