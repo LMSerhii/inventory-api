@@ -16,17 +16,18 @@ enum Role {
 
 // The migration also has a partial unique index that allows only one SUPER_ADMIN.
 model Employee {
-  id                         String    @id @default(uuid()) @db.Uuid
+  id                         String     @id @default(uuid()) @db.Uuid
   /// Always lower case.
-  email                      String    @unique
+  email                      String     @unique
   name                       String
   role                       Role
   passwordHash               String
   /// Set only while the password is a Temporary Password.
-  temporaryPasswordExpiresAt DateTime? @db.Timestamptz(3)
-  disabledAt                 DateTime? @db.Timestamptz(3)
-  createdAt                  DateTime  @default(now()) @db.Timestamptz(3)
+  temporaryPasswordExpiresAt DateTime?  @db.Timestamptz(3)
+  disabledAt                 DateTime?  @db.Timestamptz(3)
+  createdAt                  DateTime   @default(now()) @db.Timestamptz(3)
   sessions                   Session[]
+  movements                  Movement[]
 }
 
 model Session {
@@ -50,12 +51,49 @@ enum Unit {
 // The migration also has a check constraint that refuses a negative Balance (ADR-0003),
 // and an alphabetical collation on the name.
 model Product {
-  id         String    @id @default(uuid()) @db.Uuid
-  name       String
+  id            String         @id @default(uuid()) @db.Uuid
+  name          String
   /// Always upper case.
-  sku        String    @unique
-  unit       Unit
-  balance    Decimal   @default(0) @db.Decimal(15, 3)
-  archivedAt DateTime? @db.Timestamptz(3)
-  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  sku           String         @unique
+  unit          Unit
+  balance       Decimal        @default(0) @db.Decimal(15, 3)
+  archivedAt    DateTime?      @db.Timestamptz(3)
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+  movementLines MovementLine[]
+}
+
+enum MovementType {
+  RECEIPT
+  ISSUE
+}
+
+enum Reason {
+  DELIVERY
+  RETURN
+  SALE
+  WRITE_OFF
+  CORRECTION
+}
+
+/// Never changes after it is recorded.
+model Movement {
+  id        String         @id @default(uuid()) @db.Uuid
+  type      MovementType
+  reason    Reason
+  comment   String?
+  authorId  String         @db.Uuid
+  author    Employee       @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  createdAt DateTime       @default(now()) @db.Timestamptz(3)
+  lines     MovementLine[]
+}
+
+model MovementLine {
+  movementId String   @db.Uuid
+  movement   Movement @relation(fields: [movementId], references: [id], onDelete: Cascade)
+  productId  String   @db.Uuid
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  /// Always positive; the type of the Movement gives the direction.
+  quantity   Decimal  @db.Decimal(10, 3)
+
+  @@id([movementId, productId])
 }

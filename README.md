@@ -1,6 +1,6 @@
 # Inventory API
 
-Inventory API for a small shop. Employees log in, manage the list of Products and see their Balances.
+Inventory API for a small shop. Employees log in, manage the list of Products, record Movements and see the Balances.
 
 Stack: TypeScript, NestJS 12, Prisma 7, PostgreSQL 18.
 
@@ -95,8 +95,31 @@ To limit endpoints to some Roles, mark the controller class or a single method w
 - `name` has 1 to 200 characters. Two Products can have the same name.
 - `sku` has 1 to 50 characters and is stored in upper case, so `ab-1` and `AB-1` are the same SKU.
 - `unit` is `PIECE`, `KILOGRAM`, `LITRE` or `METRE`.
-- `balance` is a number with at most 3 decimal places. No endpoint changes it yet.
+- `balance` is a number with at most 3 decimal places. Only a Movement changes it.
 - `archivedAt` is `null`. No endpoint archives a Product yet.
+
+### Movements
+
+| Endpoint             | Access                                 | What it does                                                                                                                                     |
+| -------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /movements`    | Any Employee; Correction not for Staff | Takes `{ "type", "reason", "comment", "lines": [{ "productId", "quantity" }] }`, changes the Balances and returns `201` with the whole Movement. |
+| `GET /movements/:id` | Any Employee                           | Returns the whole Movement. An unknown one returns `404`; an `:id` that is not a UUID returns `400`.                                             |
+
+A Movement is returned as `id`, `type`, `reason`, `comment`, `createdAt`, `author` (`id` and `name`) and `lines`. A line has the `product` (`id`, `name`, `sku` and `unit`, as they are now) and the `quantity`. The lines are ordered by the Product's name, then SKU. The server sets the author and the time. No endpoint changes or deletes a Movement: fix a mistake with a Correction.
+
+| `type`    | Effect on the Balance | `reason`                             |
+| --------- | --------------------- | ------------------------------------ |
+| `RECEIPT` | Raises it             | `DELIVERY`, `RETURN` or `CORRECTION` |
+| `ISSUE`   | Lowers it             | `SALE`, `WRITE_OFF` or `CORRECTION`  |
+
+- Any other combination of `type` and `reason` returns `400`.
+- `comment` has up to 500 characters. It is required for a `CORRECTION` and optional otherwise; without one, the Movement has `null`.
+- A Movement has 1 to 100 lines, each with a different Product.
+- `quantity` is a number greater than 0, at most 1,000,000, with at most 3 decimal places. A Product whose `unit` is `PIECE` takes only whole numbers.
+- Staff get `403` for a `CORRECTION`.
+- An unknown Product returns `404`.
+- An Issue that exceeds a Balance returns `409`; its `productIds` lists all Products that are short.
+- A Movement that is refused changes no Balance and is not recorded.
 
 ## Tests
 

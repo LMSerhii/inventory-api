@@ -5,7 +5,7 @@ import {
   createTestApp,
   hireEmployee,
   login,
-  raceOnEmployee,
+  raceOnRow,
   superAdminEmail,
   type Person,
   type TestApp,
@@ -109,8 +109,9 @@ describe('Managing existing Employees', () => {
 
   it('keeps the previous password when an Employee is disabled during a password change', async () => {
     const staff = await hire('STAFF');
-    const [disabled, change] = await raceOnEmployee(
+    const [disabled, change] = await raceOnRow(
       app,
+      'Employee',
       staff.id,
       act(superAdmin, staff.id, 'disable'),
       request(app.getHttpServer())
@@ -208,8 +209,9 @@ describe('Managing existing Employees', () => {
   it('does not let an Admin reset the password of a Manager who becomes an Admin meanwhile', async () => {
     const admin = await hire('ADMIN');
     const manager = await hire('MANAGER');
-    const [promotion, reset] = await raceOnEmployee(
+    const [promotion, reset] = await raceOnRow(
       app,
+      'Employee',
       manager.id,
       setRole(superAdmin, manager.id, 'ADMIN'),
       act(admin, manager.id, 'reset-password'),

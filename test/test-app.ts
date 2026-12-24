@@ -5,6 +5,7 @@ import request, { type Test as TestRequest } from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/database/prisma.service.js';
+import { Prisma } from '../src/generated/prisma/client.js';
 import { EmployeesService } from '../src/modules/employees/employees.service.js';
 
 export type TestApp = INestApplication<App>;
@@ -43,6 +44,8 @@ export async function createTestApp(
   const app = module.createNestApplication<TestApp>();
   await app.init();
   const prisma = app.get(PrismaService);
+  // Lines are deleted with their Movement.
+  await prisma.movement.deleteMany();
   await prisma.product.deleteMany();
   // Sessions are deleted with their Employee.
   await prisma.employee.deleteMany();
@@ -105,11 +108,12 @@ export async function login(
 }
 
 /**
- * Sends two requests that both write to the Employee. Each reads the row before either writes,
+ * Sends two requests that both write to one row. Each reads the row before either writes,
  * and `first` writes before `second`: a lock on the row holds their writes back in that order.
  */
-export async function raceOnEmployee(
+export async function raceOnRow(
   app: TestApp,
+  table: 'Employee' | 'Product',
   id: string,
   first: TestRequest,
   second: TestRequest,
@@ -117,7 +121,7 @@ export async function raceOnEmployee(
   const prisma = app.get(PrismaService);
   const sent: Promise<request.Response>[] = [];
   await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT 1 FROM "Employee" WHERE "id" = ${id}::uuid FOR UPDATE`;
+    await tx.$queryRaw`SELECT 1 FROM ${Prisma.raw(`"${table}"`)} WHERE "id" = ${id}::uuid FOR UPDATE`;
     for (const test of [first, second]) {
       // `then` sends the request.
       sent.push(test.then((response) => response));
