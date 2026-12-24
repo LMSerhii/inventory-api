@@ -6,3 +6,36 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  MANAGER
+  STAFF
+}
+
+// The migration also has a partial unique index that allows only one SUPER_ADMIN.
+model Employee {
+  id                         String    @id @default(uuid()) @db.Uuid
+  /// Always lower case.
+  email                      String    @unique
+  name                       String
+  role                       Role
+  passwordHash               String
+  /// Set only while the password is a Temporary Password.
+  temporaryPasswordExpiresAt DateTime? @db.Timestamptz(3)
+  disabledAt                 DateTime? @db.Timestamptz(3)
+  createdAt                  DateTime  @default(now()) @db.Timestamptz(3)
+  sessions                   Session[]
+}
+
+model Session {
+  id         String   @id @default(uuid()) @db.Uuid
+  employeeId String   @db.Uuid
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  tokenHash  String   @unique
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  expiresAt  DateTime @db.Timestamptz(3)
+
+  @@index([employeeId])
+}
