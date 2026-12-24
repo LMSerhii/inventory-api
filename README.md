@@ -100,10 +100,11 @@ To limit endpoints to some Roles, mark the controller class or a single method w
 
 ### Movements
 
-| Endpoint             | Access                                 | What it does                                                                                                                                     |
-| -------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `POST /movements`    | Any Employee; Correction not for Staff | Takes `{ "type", "reason", "comment", "lines": [{ "productId", "quantity" }] }`, changes the Balances and returns `201` with the whole Movement. |
-| `GET /movements/:id` | Any Employee                           | Returns the whole Movement. An unknown one returns `404`; an `:id` that is not a UUID returns `400`.                                             |
+| Endpoint                      | Access                                 | What it does                                                                                                                                                              |
+| ----------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /movements`             | Any Employee; Correction not for Staff | Takes `{ "type", "reason", "comment", "lines": [{ "productId", "quantity" }] }`, changes the Balances and returns `201` with the whole Movement.                          |
+| `GET /movements/:id`          | Any Employee                           | Returns the whole Movement. An unknown one returns `404`; an `:id` that is not a UUID returns `400`.                                                                      |
+| `GET /products/:id/movements` | Any Employee                           | Returns one page of the history of a Product, newest first: `{ "movements", "nextCursor" }`. An unknown Product returns `404`; an `:id` that is not a UUID returns `400`. |
 
 A Movement is returned as `id`, `type`, `reason`, `comment`, `createdAt`, `author` (`id` and `name`) and `lines`. A line has the `product` (`id`, `name`, `sku` and `unit`, as they are now) and the `quantity`. The lines are ordered by the Product's name, then SKU. The server sets the author and the time. No endpoint changes or deletes a Movement: fix a mistake with a Correction.
 
@@ -120,6 +121,11 @@ A Movement is returned as `id`, `type`, `reason`, `comment`, `createdAt`, `autho
 - An unknown Product returns `404`.
 - An Issue that exceeds a Balance returns `409`; its `productIds` lists all Products that are short.
 - A Movement that is refused changes no Balance and is not recorded.
+
+In the history of a Product, a record has the same fields as a Movement, but the `quantity` of this Product instead of `lines`. All query parameters are optional:
+
+- `type` and `reason` show only the Movements with these values. An unknown value returns `400`; a `type` and a `reason` that do not go together give an empty page.
+- `cursor` gives the next page. A page has 50 records: send the `nextCursor` of the previous page with the same filters. On the last page, `nextCursor` is `null`. A cursor that is not from the history of this Product returns `400`.
 
 ## Tests
 

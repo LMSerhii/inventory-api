@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MovementType, Reason } from '../../generated/prisma/enums.js';
 
 const lineSchema = z.object({
   // Any UUID that PostgreSQL accepts. In lower case, as PostgreSQL returns it.
@@ -53,3 +54,12 @@ export const newMovementSchema = z
   });
 
 export type NewMovement = z.infer<typeof newMovementSchema>;
+
+export const historyQuerySchema = z.object({
+  type: z.enum(MovementType).optional(),
+  reason: z.enum(Reason).optional(),
+  // The id of the last Movement on the previous page.
+  cursor: z.guid().optional(),
+});
+
+export type HistoryQuery = z.infer<typeof historyQuerySchema>;

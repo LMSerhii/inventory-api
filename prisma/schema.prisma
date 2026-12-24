@@ -96,4 +96,5 @@ model MovementLine {
   quantity   Decimal  @db.Decimal(10, 3)
 
   @@id([movementId, productId])
+  @@index([productId])
 }

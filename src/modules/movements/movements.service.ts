@@ -6,12 +6,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { Employee } from '../../generated/prisma/client.js';
-import type { NewMovement } from './movement.schema.js';
+import type { HistoryQuery, NewMovement } from './movement.schema.js';
 import {
   MovementsRepository,
   type LockedProduct,
   type PublicMovement,
 } from './movements.repository.js';
+
+const historyPageSize = 50;
 
 /** A Decimal would become a string in JSON. */
 const withNumericQuantities = (movement: PublicMovement) => ({
@@ -59,6 +61,31 @@ export class MovementsService {
     const movement = await this.movements.findById(id);
     if (!movement) throw new NotFoundException('Unknown Movement');
     return withNumericQuantities(movement);
+  }
+
+  async history(productId: string, query: HistoryQuery) {
+    const { cursor } = query;
+    const after = cursor
+      ? await this.movements.findInHistory(productId, cursor)
+      : null;
+    if (cursor && !after) throw new BadRequestException('Invalid cursor');
+    const lines = await this.movements.findHistory(
+      productId,
+      query,
+      after,
+      // One more than a page, to know whether there is a next one.
+      historyPageSize + 1,
+    );
+    if (!lines) throw new NotFoundException('Unknown Product');
+    const page = lines.slice(0, historyPageSize);
+    return {
+      movements: page.map(({ movement, quantity }) => ({
+        ...movement,
+        quantity: quantity.toNumber(),
+      })),
+      nextCursor:
+        lines.length > page.length ? page[page.length - 1].movement.id : null,
+    };
   }
 
   async record(author: Pick<Employee, 'id' | 'role'>, input: NewMovement) {
