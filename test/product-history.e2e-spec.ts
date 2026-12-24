@@ -143,6 +143,18 @@ describe('History of a Product', () => {
     expect(body.movements[0].author).toEqual({ id: author.id, name: 'Taras' });
   });
 
+  it('still shows the history of an Archived Product', async () => {
+    const productId = await createProduct();
+    const delivery = await record({ [productId]: 1 });
+    const sale = await record(
+      { [productId]: 1 },
+      { type: 'ISSUE', reason: 'SALE' },
+    );
+    await post(`/products/${productId}/archive`, manager.token).expect(200);
+    const { body } = await history(productId).expect(200);
+    expect(idsOf(body)).toEqual([sale.id, delivery.id]);
+  });
+
   it('filters by type and by Reason, alone and together', async () => {
     const productId = await createProduct();
     const lines = { [productId]: 1 };
