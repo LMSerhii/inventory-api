@@ -3,19 +3,13 @@ import request from 'supertest';
 import {
   createSuperAdmin,
   createTestApp,
+  hireEmployee,
   login,
-  makePasswordOwn,
-  raceOnEmployee,
+  raceOnRow,
   superAdminEmail,
+  type Person,
   type TestApp,
 } from './test-app.js';
-
-interface Person {
-  id: string;
-  email: string;
-  password: string;
-  token: string;
-}
 
 const actions = ['reset-password', 'disable', 'enable'];
 
@@ -37,19 +31,8 @@ describe('Managing existing Employees', () => {
   const postLogin = ({ email, password }: Person) =>
     request(app.getHttpServer()).post('/auth/login').send({ email, password });
 
-  /** Creates an Employee with their own password and logs them in. */
-  const hire = async (role: string, name = role): Promise<Person> => {
-    const email = `${name.toLowerCase()}@shop.test`;
-    const { body } = await request(app.getHttpServer())
-      .post('/employees')
-      .auth(superAdmin.token, { type: 'bearer' })
-      .send({ email, name, role })
-      .expect(201);
-    await makePasswordOwn(app, email);
-    const password = body.temporaryPassword;
-    const token = await login(app, email, password);
-    return { id: body.id, email, password, token };
-  };
+  const hire = (role: string, name?: string) =>
+    hireEmployee(app, superAdmin.token, role, name);
 
   beforeEach(async () => {
     app = await createTestApp();
@@ -126,8 +109,9 @@ describe('Managing existing Employees', () => {
 
   it('keeps the previous password when an Employee is disabled during a password change', async () => {
     const staff = await hire('STAFF');
-    const [disabled, change] = await raceOnEmployee(
+    const [disabled, change] = await raceOnRow(
       app,
+      'Employee',
       staff.id,
       act(superAdmin, staff.id, 'disable'),
       request(app.getHttpServer())
@@ -225,8 +209,9 @@ describe('Managing existing Employees', () => {
   it('does not let an Admin reset the password of a Manager who becomes an Admin meanwhile', async () => {
     const admin = await hire('ADMIN');
     const manager = await hire('MANAGER');
-    const [promotion, reset] = await raceOnEmployee(
+    const [promotion, reset] = await raceOnRow(
       app,
+      'Employee',
       manager.id,
       setRole(superAdmin, manager.id, 'ADMIN'),
       act(admin, manager.id, 'reset-password'),

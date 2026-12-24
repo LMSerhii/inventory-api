@@ -1,6 +1,6 @@
 # Inventory API
 
-Inventory API for a small shop. Employees can log in; there are no stock endpoints yet.
+Inventory API for a small shop. Employees log in, manage the list of Products, record Movements and see the Balances.
 
 Stack: TypeScript, NestJS 12, Prisma 7, PostgreSQL 18.
 
@@ -85,11 +85,63 @@ To validate input, pass a zod schema to the parameter: `@Body({ schema })`.
 
 To limit endpoints to some Roles, mark the controller class or a single method with `@Roles(['SUPER_ADMIN', 'ADMIN'])`. A mark on a method replaces the one on its class. Without either mark, every Employee can use the endpoint. A limit that depends on another Employee's Role is checked in the service.
 
+### Products
+
+| Endpoint                     | Access                      | What it does                                                                                                                                                                     |
+| ---------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /products`              | Any Employee                | Returns all Products that are not archived, ordered by name, then SKU: `id`, `name`, `sku`, `unit`, `balance` and `archivedAt`. `?archived=true` returns only Archived Products. |
+| `POST /products`             | Super Admin, Admin, Manager | Takes `{ "name", "sku", "unit" }` and returns `201` with the same fields and a `balance` of 0.                                                                                   |
+| `PATCH /products/:id`        | Super Admin, Admin, Manager | Takes any of `name`, `sku` and `unit` and returns the Product.                                                                                                                   |
+| `POST /products/:id/archive` | Super Admin, Admin, Manager | Archives a Product that the shop no longer trades in. The record and its Movements are kept. Returns the Product.                                                                |
+| `POST /products/:id/restore` | Super Admin, Admin, Manager | Makes an Archived Product usable again. Returns the Product.                                                                                                                     |
+
+- `name` has 1 to 200 characters. Two Products can have the same name.
+- `sku` has 1 to 50 characters and is stored in upper case, so `ab-1` and `AB-1` are the same SKU. A SKU already in use returns `409`, also when an Archived Product has it.
+- `unit` is `PIECE`, `KILOGRAM`, `LITRE` or `METRE`. After the Product's first Movement, a different Unit returns `409`.
+- `balance` is a number with at most 3 decimal places. Only a Movement changes it.
+- `archivedAt` is `null` unless the Product is archived. Archiving again keeps the first date.
+- Archiving a Product whose Balance is not zero returns `409`.
+- An Archived Product can still be changed, by the same rules.
+- `archived` is `true` or `false`; any other value returns `400`.
+- A `PATCH` with an empty object changes nothing and returns the Product.
+- Staff get `403` on all these endpoints except `GET /products`.
+- An unknown Product returns `404`; an `:id` that is not a UUID returns `400`.
+
+### Movements
+
+| Endpoint                      | Access                                 | What it does                                                                                                                                                              |
+| ----------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /movements`             | Any Employee; Correction not for Staff | Takes `{ "type", "reason", "comment", "lines": [{ "productId", "quantity" }] }`, changes the Balances and returns `201` with the whole Movement.                          |
+| `GET /movements/:id`          | Any Employee                           | Returns the whole Movement. An unknown one returns `404`; an `:id` that is not a UUID returns `400`.                                                                      |
+| `GET /products/:id/movements` | Any Employee                           | Returns one page of the history of a Product, newest first: `{ "movements", "nextCursor" }`. An unknown Product returns `404`; an `:id` that is not a UUID returns `400`. |
+
+A Movement is returned as `id`, `type`, `reason`, `comment`, `createdAt`, `author` (`id` and `name`) and `lines`. A line has the `product` (`id`, `name`, `sku` and `unit`, as they are now) and the `quantity`. The lines are ordered by the Product's name, then SKU. The server sets the author and the time. No endpoint changes or deletes a Movement: fix a mistake with a Correction.
+
+| `type`    | Effect on the Balance | `reason`                             |
+| --------- | --------------------- | ------------------------------------ |
+| `RECEIPT` | Raises it             | `DELIVERY`, `RETURN` or `CORRECTION` |
+| `ISSUE`   | Lowers it             | `SALE`, `WRITE_OFF` or `CORRECTION`  |
+
+- Any other combination of `type` and `reason` returns `400`.
+- `comment` has up to 500 characters. It is required for a `CORRECTION` and optional otherwise; without one, or with `null` or blank text, the Movement has `null`.
+- A Movement has 1 to 100 lines, each with a different Product.
+- `quantity` is a number greater than 0, at most 1,000,000, with at most 3 decimal places. A Product whose `unit` is `PIECE` takes only whole numbers.
+- Staff get `403` for a `CORRECTION`.
+- An unknown Product returns `404`.
+- An Archived Product returns `409`: restore it first.
+- An Issue that exceeds a Balance returns `409`; its `productIds` lists all Products that are short.
+- A Movement that is refused changes no Balance and is not recorded.
+
+In the history of a Product, a record has the same fields as a Movement, but the `quantity` of this Product instead of `lines`. All query parameters are optional:
+
+- `type` and `reason` show only the Movements with these values. An unknown value returns `400`; a `type` and a `reason` that do not go together give an empty page.
+- `cursor` gives the next page. A page has 50 records: send the `nextCursor` of the previous page with the same filters. On the last page, `nextCursor` is `null`. A cursor that is not from the history of this Product returns `400`; an unknown Product returns `404` with any UUID as the cursor.
+
 ## Tests
 
 Tests use the `inventory_test` database: they apply the migrations to it and delete all its data. To use another server, set `TEST_DATABASE_URL`; the database must still be called `inventory_test`.
 
-The test files run one after another. An end-to-end test that stores data starts with `createTestApp()` from `test/test-app.ts`, which empties the database. `createSuperAdmin()` gives a Super Admin whose password is already their own. For another Employee with a Temporary Password, call `makePasswordOwn()`; otherwise most endpoints return `403`. `createTestApp()` turns the rate limit off; to test it, pass `{ rateLimit: true }` as the second argument.
+The test files run one after another. An end-to-end test that stores data starts with `createTestApp()` from `test/test-app.ts`, which empties the database. `createSuperAdmin()` gives a Super Admin whose password is already their own. `hireEmployee()` does the same for another Role and logs the Employee in. `hireTeam()` gives a Super Admin, a Manager and Staff at once, and `addProduct()` creates a Product. For any other Employee with a Temporary Password, call `makePasswordOwn()`; otherwise most endpoints return `403`. `createTestApp()` turns the rate limit off; to test it, pass `{ rateLimit: true }` as the second argument.
 
 ## Structure
 
