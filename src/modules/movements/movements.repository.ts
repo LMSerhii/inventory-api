@@ -33,7 +33,10 @@ export type PublicMovement = Prisma.MovementGetPayload<{
   select: typeof publicFields;
 }>;
 
-export type LockedProduct = Pick<Product, 'id' | 'unit' | 'balance'>;
+export type LockedProduct = Pick<
+  Product,
+  'id' | 'unit' | 'balance' | 'archivedAt'
+>;
 
 @Injectable()
 export class MovementsRepository {
@@ -105,7 +108,7 @@ export class MovementsRepository {
     return this.prisma.$transaction(async (tx) => {
       // Always in the same order, so that parallel Movements do not deadlock.
       const products = await tx.$queryRaw<LockedProduct[]>`
-        SELECT "id", "unit", "balance" FROM "Product"
+        SELECT "id", "unit", "balance", "archivedAt" FROM "Product"
         WHERE "id" = ANY(${lines.map(({ productId }) => productId)}::uuid[])
         ORDER BY "id" FOR UPDATE`;
       check(products);
