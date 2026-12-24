@@ -6,6 +6,7 @@ import { DatabaseModule } from './database/database.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { EmployeesModule } from './modules/employees/employees.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { ProductsModule } from './modules/products/products.module.js';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { HealthModule } from './modules/health/health.module.js';
     AuthModule,
     EmployeesModule,
     HealthModule,
+    ProductsModule,
   ],
   // Validates every parameter that declares a schema, such as `@Body({ schema })`.
   providers: [{ provide: APP_PIPE, useClass: StandardSchemaValidationPipe }],

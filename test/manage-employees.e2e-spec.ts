@@ -3,19 +3,13 @@ import request from 'supertest';
 import {
   createSuperAdmin,
   createTestApp,
+  hireEmployee,
   login,
-  makePasswordOwn,
   raceOnEmployee,
   superAdminEmail,
+  type Person,
   type TestApp,
 } from './test-app.js';
-
-interface Person {
-  id: string;
-  email: string;
-  password: string;
-  token: string;
-}
 
 const actions = ['reset-password', 'disable', 'enable'];
 
@@ -37,19 +31,8 @@ describe('Managing existing Employees', () => {
   const postLogin = ({ email, password }: Person) =>
     request(app.getHttpServer()).post('/auth/login').send({ email, password });
 
-  /** Creates an Employee with their own password and logs them in. */
-  const hire = async (role: string, name = role): Promise<Person> => {
-    const email = `${name.toLowerCase()}@shop.test`;
-    const { body } = await request(app.getHttpServer())
-      .post('/employees')
-      .auth(superAdmin.token, { type: 'bearer' })
-      .send({ email, name, role })
-      .expect(201);
-    await makePasswordOwn(app, email);
-    const password = body.temporaryPassword;
-    const token = await login(app, email, password);
-    return { id: body.id, email, password, token };
-  };
+  const hire = (role: string, name?: string) =>
+    hireEmployee(app, superAdmin.token, role, name);
 
   beforeEach(async () => {
     app = await createTestApp();

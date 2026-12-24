@@ -1,6 +1,6 @@
 # Inventory API
 
-Inventory API for a small shop. Employees can log in; there are no stock endpoints yet.
+Inventory API for a small shop. Employees log in, manage the list of Products and see their Balances.
 
 Stack: TypeScript, NestJS 12, Prisma 7, PostgreSQL 18.
 
@@ -85,11 +85,24 @@ To validate input, pass a zod schema to the parameter: `@Body({ schema })`.
 
 To limit endpoints to some Roles, mark the controller class or a single method with `@Roles(['SUPER_ADMIN', 'ADMIN'])`. A mark on a method replaces the one on its class. Without either mark, every Employee can use the endpoint. A limit that depends on another Employee's Role is checked in the service.
 
+### Products
+
+| Endpoint         | Access                      | What it does                                                                                                                                        |
+| ---------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /products`  | Any Employee                | Returns all Products, ordered by name, then SKU: `id`, `name`, `sku`, `unit`, `balance` and `archivedAt`.                                           |
+| `POST /products` | Super Admin, Admin, Manager | Takes `{ "name", "sku", "unit" }` and returns `201` with the same fields and a `balance` of 0. Staff get `403`. A SKU already in use returns `409`. |
+
+- `name` has 1 to 200 characters. Two Products can have the same name.
+- `sku` has 1 to 50 characters and is stored in upper case, so `ab-1` and `AB-1` are the same SKU.
+- `unit` is `PIECE`, `KILOGRAM`, `LITRE` or `METRE`.
+- `balance` is a number with at most 3 decimal places. No endpoint changes it yet.
+- `archivedAt` is `null`. No endpoint archives a Product yet.
+
 ## Tests
 
 Tests use the `inventory_test` database: they apply the migrations to it and delete all its data. To use another server, set `TEST_DATABASE_URL`; the database must still be called `inventory_test`.
 
-The test files run one after another. An end-to-end test that stores data starts with `createTestApp()` from `test/test-app.ts`, which empties the database. `createSuperAdmin()` gives a Super Admin whose password is already their own. For another Employee with a Temporary Password, call `makePasswordOwn()`; otherwise most endpoints return `403`. `createTestApp()` turns the rate limit off; to test it, pass `{ rateLimit: true }` as the second argument.
+The test files run one after another. An end-to-end test that stores data starts with `createTestApp()` from `test/test-app.ts`, which empties the database. `createSuperAdmin()` gives a Super Admin whose password is already their own. `hireEmployee()` does the same for another Role and logs the Employee in. For any other Employee with a Temporary Password, call `makePasswordOwn()`; otherwise most endpoints return `403`. `createTestApp()` turns the rate limit off; to test it, pass `{ rateLimit: true }` as the second argument.
 
 ## Structure
 

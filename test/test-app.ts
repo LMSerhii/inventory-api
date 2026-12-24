@@ -9,6 +9,13 @@ import { EmployeesService } from '../src/modules/employees/employees.service.js'
 
 export type TestApp = INestApplication<App>;
 
+export interface Person {
+  id: string;
+  email: string;
+  password: string;
+  token: string;
+}
+
 export const superAdminEmail = 'super-admin@shop.test';
 
 /** An endpoint without any marker, to test what applies by default. */
@@ -35,8 +42,10 @@ export async function createTestApp(
   const module = await builder.compile();
   const app = module.createNestApplication<TestApp>();
   await app.init();
+  const prisma = app.get(PrismaService);
+  await prisma.product.deleteMany();
   // Sessions are deleted with their Employee.
-  await app.get(PrismaService).employee.deleteMany();
+  await prisma.employee.deleteMany();
   return app;
 }
 
@@ -53,6 +62,25 @@ export async function makePasswordOwn(app: TestApp, email: string) {
     where: { email },
     data: { temporaryPasswordExpiresAt: null },
   });
+}
+
+/** Creates an Employee with their own password and logs them in. */
+export async function hireEmployee(
+  app: TestApp,
+  superAdminToken: string,
+  role: string,
+  name = role,
+): Promise<Person> {
+  const email = `${name.toLowerCase()}@shop.test`;
+  const { body } = await request(app.getHttpServer())
+    .post('/employees')
+    .auth(superAdminToken, { type: 'bearer' })
+    .send({ email, name, role })
+    .expect(201);
+  await makePasswordOwn(app, email);
+  const password = body.temporaryPassword;
+  const token = await login(app, email, password);
+  return { id: body.id, email, password, token };
 }
 
 /** Returns the Temporary Password. */

@@ -39,3 +39,23 @@ model Session {
 
   @@index([employeeId])
 }
+
+enum Unit {
+  PIECE
+  KILOGRAM
+  LITRE
+  METRE
+}
+
+// The migration also has a check constraint that refuses a negative Balance (ADR-0003),
+// and an alphabetical collation on the name.
+model Product {
+  id         String    @id @default(uuid()) @db.Uuid
+  name       String
+  /// Always upper case.
+  sku        String    @unique
+  unit       Unit
+  balance    Decimal   @default(0) @db.Decimal(15, 3)
+  archivedAt DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+}
