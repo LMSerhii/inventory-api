@@ -1,16 +1,14 @@
 import request from 'supertest';
 import { PrismaService } from '../src/database/prisma.service.js';
 import {
-  createSuperAdmin,
+  addProduct,
   createTestApp,
   hireEmployee,
-  login,
-  superAdminEmail,
+  hireTeam,
   type Person,
   type TestApp,
+  unknownId,
 } from './test-app.js';
-
-const unknownId = '00000000-0000-4000-8000-000000000000';
 
 // The tests share the Employees and create their own Products.
 describe('History of a Product', () => {
@@ -18,7 +16,6 @@ describe('History of a Product', () => {
   let superAdmin: string;
   let manager: Person;
   let staff: Person;
-  let productCount = 0;
 
   const post = (path: string, token: string, body?: object) =>
     request(app.getHttpServer())
@@ -31,15 +28,7 @@ describe('History of a Product', () => {
       .query(query)
       .auth(token, { type: 'bearer' });
 
-  const createProduct = async () => {
-    const sku = `P-${++productCount}`;
-    const { body } = await post('/products', manager.token, {
-      name: sku,
-      sku,
-      unit: 'KILOGRAM',
-    }).expect(201);
-    return body.id as string;
-  };
+  const createProduct = async () => (await addProduct(app, manager.token)).id;
   /** Records a Delivery, unless `fields` say otherwise, and returns the Movement. */
   const record = async (
     quantities: Record<string, number>,
@@ -63,10 +52,7 @@ describe('History of a Product', () => {
 
   beforeAll(async () => {
     app = await createTestApp();
-    const password = await createSuperAdmin(app);
-    superAdmin = await login(app, superAdminEmail, password);
-    manager = await hireEmployee(app, superAdmin, 'MANAGER');
-    staff = await hireEmployee(app, superAdmin, 'STAFF');
+    ({ superAdmin, manager, staff } = await hireTeam(app));
   });
 
   afterAll(async () => {
@@ -123,6 +109,7 @@ describe('History of a Product', () => {
       nextCursor: null,
     });
     await history(unknownId).expect(404);
+    await history(unknownId, { cursor: unknownId }).expect(404);
     await history('1').expect(400);
   });
 

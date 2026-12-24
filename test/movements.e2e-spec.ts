@@ -1,14 +1,14 @@
 import request from 'supertest';
 import { PrismaService } from '../src/database/prisma.service.js';
 import {
-  createSuperAdmin,
+  addProduct,
   createTestApp,
   hireEmployee,
-  login,
+  hireTeam,
   raceOnRow,
-  superAdminEmail,
   type Person,
   type TestApp,
+  unknownId,
 } from './test-app.js';
 
 interface Line {
@@ -16,15 +16,12 @@ interface Line {
   quantity: unknown;
 }
 
-const unknownId = '00000000-0000-4000-8000-000000000000';
-
 // The tests share the Employees and create their own Products.
 describe('Movements', () => {
   let app: TestApp;
   let superAdmin: string;
   let manager: Person;
   let staff: Person;
-  let productCount = 0;
 
   const post = (path: string, token: string, body?: object) =>
     request(app.getHttpServer())
@@ -53,18 +50,11 @@ describe('Movements', () => {
 
   /** Creates a Product, with an opening Balance if there is one, and returns its id. */
   const createProduct = async (balance = 0, unit = 'KILOGRAM') => {
-    const sku = `P-${++productCount}`;
-    const { body } = await post('/products', manager.token, {
-      name: sku,
-      sku,
-      unit,
-    }).expect(201);
+    const { id } = await addProduct(app, manager.token, { unit });
     if (balance) {
-      await record(receipt([{ productId: body.id, quantity: balance }])).expect(
-        201,
-      );
+      await record(receipt([{ productId: id, quantity: balance }])).expect(201);
     }
-    return body.id as string;
+    return id;
   };
   const balances = async (...ids: string[]) => {
     const { body } = await get('/products').expect(200);
@@ -75,10 +65,7 @@ describe('Movements', () => {
 
   beforeAll(async () => {
     app = await createTestApp();
-    const password = await createSuperAdmin(app);
-    superAdmin = await login(app, superAdminEmail, password);
-    manager = await hireEmployee(app, superAdmin, 'MANAGER');
-    staff = await hireEmployee(app, superAdmin, 'STAFF');
+    ({ superAdmin, manager, staff } = await hireTeam(app));
   });
 
   afterAll(async () => {
@@ -181,6 +168,20 @@ describe('Movements', () => {
     ]);
   });
 
+  it('lets the Super Admin and an Admin record Movements, also Corrections', async () => {
+    const productId = await createProduct();
+    const lines = [{ productId, quantity: 1 }];
+    const admin = await hireEmployee(app, superAdmin, 'ADMIN', 'Iryna');
+    for (const token of [superAdmin, admin.token]) {
+      await record(receipt(lines), token).expect(201);
+      await record(
+        receipt(lines, { reason: 'CORRECTION', comment: 'Stock count' }),
+        token,
+      ).expect(201);
+    }
+    expect(await balances(productId)).toEqual([4]);
+  });
+
   it('refuses a Correction by Staff', async () => {
     const productId = await createProduct(5);
     const lines = [{ productId, quantity: 1 }];
@@ -192,7 +193,7 @@ describe('Movements', () => {
 
   it('requires a comment only for a Correction', async () => {
     const lines = [{ productId: await createProduct(), quantity: 1 }];
-    for (const comment of [undefined, '', ' ']) {
+    for (const comment of [undefined, null, '', ' ']) {
       await record(
         receipt(lines, { reason: 'CORRECTION', comment }),
         manager.token,
@@ -314,6 +315,31 @@ describe('Movements', () => {
       productIds: [empty, short],
     });
     expect(await balances(enough, short, empty)).toEqual([5, 1, 0]);
+    // The history has only the opening Receipts.
+    for (const [productId, quantities] of [
+      [enough, [5]],
+      [short, [1]],
+      [empty, []],
+    ] as const) {
+      const history = await get(`/products/${productId}/movements`).expect(200);
+      expect(
+        history.body.movements.map(
+          ({ quantity }: { quantity: number }) => quantity,
+        ),
+      ).toEqual(quantities);
+    }
+  });
+
+  it('has a database that itself refuses a negative Balance', async () => {
+    const productId = await createProduct(1);
+    // The API refuses it earlier, so only the database can show that it does too.
+    await expect(
+      app.get(PrismaService).product.update({
+        where: { id: productId },
+        data: { balance: { decrement: 1.001 } },
+      }),
+    ).rejects.toThrow('Product_balance_check');
+    expect(await balances(productId)).toEqual([1]);
   });
 
   it('issues the last stock only once in parallel', async () => {

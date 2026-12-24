@@ -123,7 +123,7 @@ A Movement is returned as `id`, `type`, `reason`, `comment`, `createdAt`, `autho
 | `ISSUE`   | Lowers it             | `SALE`, `WRITE_OFF` or `CORRECTION`  |
 
 - Any other combination of `type` and `reason` returns `400`.
-- `comment` has up to 500 characters. It is required for a `CORRECTION` and optional otherwise; without one, the Movement has `null`.
+- `comment` has up to 500 characters. It is required for a `CORRECTION` and optional otherwise; without one, or with `null` or blank text, the Movement has `null`.
 - A Movement has 1 to 100 lines, each with a different Product.
 - `quantity` is a number greater than 0, at most 1,000,000, with at most 3 decimal places. A Product whose `unit` is `PIECE` takes only whole numbers.
 - Staff get `403` for a `CORRECTION`.
@@ -135,13 +135,13 @@ A Movement is returned as `id`, `type`, `reason`, `comment`, `createdAt`, `autho
 In the history of a Product, a record has the same fields as a Movement, but the `quantity` of this Product instead of `lines`. All query parameters are optional:
 
 - `type` and `reason` show only the Movements with these values. An unknown value returns `400`; a `type` and a `reason` that do not go together give an empty page.
-- `cursor` gives the next page. A page has 50 records: send the `nextCursor` of the previous page with the same filters. On the last page, `nextCursor` is `null`. A cursor that is not from the history of this Product returns `400`.
+- `cursor` gives the next page. A page has 50 records: send the `nextCursor` of the previous page with the same filters. On the last page, `nextCursor` is `null`. A cursor that is not from the history of this Product returns `400`; an unknown Product returns `404` with any UUID as the cursor.
 
 ## Tests
 
 Tests use the `inventory_test` database: they apply the migrations to it and delete all its data. To use another server, set `TEST_DATABASE_URL`; the database must still be called `inventory_test`.
 
-The test files run one after another. An end-to-end test that stores data starts with `createTestApp()` from `test/test-app.ts`, which empties the database. `createSuperAdmin()` gives a Super Admin whose password is already their own. `hireEmployee()` does the same for another Role and logs the Employee in. For any other Employee with a Temporary Password, call `makePasswordOwn()`; otherwise most endpoints return `403`. `createTestApp()` turns the rate limit off; to test it, pass `{ rateLimit: true }` as the second argument.
+The test files run one after another. An end-to-end test that stores data starts with `createTestApp()` from `test/test-app.ts`, which empties the database. `createSuperAdmin()` gives a Super Admin whose password is already their own. `hireEmployee()` does the same for another Role and logs the Employee in. `hireTeam()` gives a Super Admin, a Manager and Staff at once, and `addProduct()` creates a Product. For any other Employee with a Temporary Password, call `makePasswordOwn()`; otherwise most endpoints return `403`. `createTestApp()` turns the rate limit off; to test it, pass `{ rateLimit: true }` as the second argument.
 
 ## Structure
 

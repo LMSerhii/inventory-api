@@ -16,15 +16,16 @@ const withNumericBalance = (product: PublicProduct) => ({
   balance: product.balance.toNumber(),
 });
 
-/** Turns the database's refusal of a repeated SKU into a 409. */
+/** Turns the database's refusal of a repeated SKU, or a lost race for one, into a 409. */
 async function refuseUsedSku<T>(write: Promise<T>): Promise<T> {
   try {
     return await write;
   } catch (error) {
-    // The SKU is the only unique value here that can repeat.
+    // The SKU is the only unique value here that can repeat (P2002). Parallel changes that take
+    // each other's SKU deadlock (P2034); each locks only its own Product, so nothing else does.
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === 'P2002'
+      ['P2002', 'P2034'].includes(error.code)
     ) {
       throw new ConflictException('The SKU is already in use');
     }

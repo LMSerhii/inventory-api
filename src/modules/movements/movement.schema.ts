@@ -22,7 +22,7 @@ const commonFields = {
     .max(500)
     // PostgreSQL cannot store it.
     .refine((text) => !text.includes('\0'), 'Must not contain NUL characters')
-    .default('')
+    .nullish()
     .transform((text) => text || null),
   lines: z
     .array(lineSchema)

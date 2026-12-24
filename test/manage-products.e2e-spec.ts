@@ -1,16 +1,15 @@
 import request from 'supertest';
 import {
-  createSuperAdmin,
+  addProduct,
   createTestApp,
+  deadlockOnSkus,
   hireEmployee,
-  login,
+  hireTeam,
   raceOnRow,
-  superAdminEmail,
   type Person,
   type TestApp,
+  unknownId,
 } from './test-app.js';
-
-const unknownId = '00000000-0000-4000-8000-000000000000';
 
 // The tests share the Employees and create their own Products.
 describe('Managing Products', () => {
@@ -18,7 +17,6 @@ describe('Managing Products', () => {
   let superAdmin: string;
   let manager: Person;
   let staff: Person;
-  let productCount = 0;
 
   const send = (
     method: 'get' | 'post' | 'patch',
@@ -39,14 +37,8 @@ describe('Managing Products', () => {
       lines: [{ productId: id, quantity }],
     });
 
-  /** Creates a Product measured in kilograms, unless `fields` say otherwise. */
-  const createProduct = async (fields: object = {}) => {
-    const sku = `P-${++productCount}`;
-    const { body } = await send('post', '/products')
-      .send({ name: sku, sku, unit: 'KILOGRAM', ...fields })
-      .expect(201);
-    return body as { id: string; name: string; sku: string };
-  };
+  const createProduct = (fields?: object) =>
+    addProduct(app, manager.token, fields);
   /** Returns the Product as the list shows it, or nothing if the list leaves it out. */
   const listed = async (id: string, query = '') => {
     const { body } = await send('get', `/products${query}`).expect(200);
@@ -55,10 +47,7 @@ describe('Managing Products', () => {
 
   beforeAll(async () => {
     app = await createTestApp();
-    const password = await createSuperAdmin(app);
-    superAdmin = await login(app, superAdminEmail, password);
-    manager = await hireEmployee(app, superAdmin, 'MANAGER');
-    staff = await hireEmployee(app, superAdmin, 'STAFF');
+    ({ superAdmin, manager, staff } = await hireTeam(app));
   });
 
   afterAll(async () => {
@@ -115,14 +104,28 @@ describe('Managing Products', () => {
       .expect(409);
   });
 
+  it('never fails with 500 when parallel changes of SKUs deadlock', async () => {
+    const first = await createProduct();
+    const second = await createProduct();
+    const responses = await deadlockOnSkus(
+      app,
+      'HELD-1',
+      second.sku,
+      edit(first.id, { sku: 'HELD-1' }),
+      edit(second.id, { sku: first.sku }),
+    );
+    // PostgreSQL chooses the loser, so a request can also succeed.
+    for (const { status } of responses) expect([200, 409]).toContain(status);
+  });
+
   it('fixes the Unit after the first Movement', async () => {
-    const { id } = await createProduct();
+    const { id, name } = await createProduct();
     await edit(id, { unit: 'LITRE' }).expect(200);
     await record('RECEIPT', 2, id).expect(201);
     await record('ISSUE', 2, id).expect(201);
     // The Balance is 0 again, but the history is in litres.
     await edit(id, { name: 'Milk', unit: 'PIECE' }).expect(409);
-    expect(await listed(id)).toMatchObject({ name: `P-${productCount}` });
+    expect(await listed(id)).toMatchObject({ name });
     const { body } = await edit(id, { name: 'Milk', unit: 'LITRE' }).expect(
       200,
     );
@@ -175,6 +178,12 @@ describe('Managing Products', () => {
         })),
       })
       .expect(409);
+    for (const { id } of [active, archived]) {
+      await send('get', `/products/${id}/movements`).expect(200, {
+        movements: [],
+        nextCursor: null,
+      });
+    }
     expect(await listed(active.id)).toMatchObject({ balance: 0 });
     expect(await listed(archived.id, '?archived=true')).toMatchObject({
       balance: 0,
