@@ -87,16 +87,25 @@ To limit endpoints to some Roles, mark the controller class or a single method w
 
 ### Products
 
-| Endpoint         | Access                      | What it does                                                                                                                                        |
-| ---------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /products`  | Any Employee                | Returns all Products, ordered by name, then SKU: `id`, `name`, `sku`, `unit`, `balance` and `archivedAt`.                                           |
-| `POST /products` | Super Admin, Admin, Manager | Takes `{ "name", "sku", "unit" }` and returns `201` with the same fields and a `balance` of 0. Staff get `403`. A SKU already in use returns `409`. |
+| Endpoint                     | Access                      | What it does                                                                                                                                                                     |
+| ---------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /products`              | Any Employee                | Returns all Products that are not archived, ordered by name, then SKU: `id`, `name`, `sku`, `unit`, `balance` and `archivedAt`. `?archived=true` returns only Archived Products. |
+| `POST /products`             | Super Admin, Admin, Manager | Takes `{ "name", "sku", "unit" }` and returns `201` with the same fields and a `balance` of 0.                                                                                   |
+| `PATCH /products/:id`        | Super Admin, Admin, Manager | Takes any of `name`, `sku` and `unit` and returns the Product.                                                                                                                   |
+| `POST /products/:id/archive` | Super Admin, Admin, Manager | Archives a Product that the shop no longer trades in. The record and its Movements are kept. Returns the Product.                                                                |
+| `POST /products/:id/restore` | Super Admin, Admin, Manager | Makes an Archived Product usable again. Returns the Product.                                                                                                                     |
 
 - `name` has 1 to 200 characters. Two Products can have the same name.
-- `sku` has 1 to 50 characters and is stored in upper case, so `ab-1` and `AB-1` are the same SKU.
-- `unit` is `PIECE`, `KILOGRAM`, `LITRE` or `METRE`.
+- `sku` has 1 to 50 characters and is stored in upper case, so `ab-1` and `AB-1` are the same SKU. A SKU already in use returns `409`, also when an Archived Product has it.
+- `unit` is `PIECE`, `KILOGRAM`, `LITRE` or `METRE`. After the Product's first Movement, a different Unit returns `409`.
 - `balance` is a number with at most 3 decimal places. Only a Movement changes it.
-- `archivedAt` is `null`. No endpoint archives a Product yet.
+- `archivedAt` is `null` unless the Product is archived. Archiving again keeps the first date.
+- Archiving a Product whose Balance is not zero returns `409`.
+- An Archived Product can still be changed, by the same rules.
+- `archived` is `true` or `false`; any other value returns `400`.
+- A `PATCH` with an empty object changes nothing and returns the Product.
+- Staff get `403` on all these endpoints except `GET /products`.
+- An unknown Product returns `404`; an `:id` that is not a UUID returns `400`.
 
 ### Movements
 
@@ -118,6 +127,7 @@ A Movement is returned as `id`, `type`, `reason`, `comment`, `createdAt`, `autho
 - `quantity` is a number greater than 0, at most 1,000,000, with at most 3 decimal places. A Product whose `unit` is `PIECE` takes only whole numbers.
 - Staff get `403` for a `CORRECTION`.
 - An unknown Product returns `404`.
+- An Archived Product returns `409`: restore it first.
 - An Issue that exceeds a Balance returns `409`; its `productIds` lists all Products that are short.
 - A Movement that is refused changes no Balance and is not recorded.
 

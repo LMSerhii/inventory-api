@@ -34,6 +34,9 @@ function assertCanRecord(
   for (const { productId, quantity } of lines) {
     const product = productsById.get(productId);
     if (!product) throw new NotFoundException('Unknown Product');
+    if (product.archivedAt) {
+      throw new ConflictException('An Archived Product cannot be moved');
+    }
     if (product.unit === 'PIECE' && !Number.isInteger(quantity)) {
       throw new BadRequestException('Pieces must be whole');
     }
